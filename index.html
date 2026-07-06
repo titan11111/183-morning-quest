@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>🌞 Morning Quest</title>
+<style>
+:root{
+  --bg:#f6f8ff; --panel:#ffffff; --ink:#2a3550; --sub:#7a86a8;
+  --accent:#ffb400; --accent2:#4f8bff; --good:#2ec27e; --bad:#e85d5d;
+  --line:#e3e8f7; --shadow:0 4px 14px rgba(60,80,180,.10);
+}
+body.dark{
+  --bg:#141a2c; --panel:#1e2740; --ink:#eef1ff; --sub:#8f9ac2;
+  --line:#2c3860; --shadow:0 4px 14px rgba(0,0,0,.35);
+}
+*,*::before,*::after{
+  box-sizing:border-box;
+  -webkit-tap-highlight-color:transparent;
+  -webkit-touch-callout:none;
+  user-select:none;
+  touch-action:manipulation; /* DOMアプリ型: ズーム防止とスクロール両立(SPEC参照) */
+}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;
+  font-family:"Hiragino Maru Gothic ProN","ヒラギノ丸ゴ ProN",-apple-system,"Segoe UI",sans-serif;
+  background:var(--bg);color:var(--ink);}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;}
+main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 12px 12px;}
+.panel{display:none;}
+.panel.active{display:block;}
+.card-box{background:var(--panel);border-radius:16px;box-shadow:var(--shadow);padding:12px;margin-bottom:10px;}
+
+/* ── ヘッダー ── */
+header{padding:10px 14px 6px;padding-top:calc(10px + env(safe-area-inset-top));}
+.hd-top{display:flex;justify-content:space-between;align-items:baseline;}
+.hd-title{font-size:19px;font-weight:800;}
+.hd-clock{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;}
+.hd-sub{display:flex;justify-content:space-between;font-size:11.5px;color:var(--sub);margin-top:2px;}
+.hd-window{font-weight:700;}
+.hd-window.open{color:var(--good);}
+.hd-window.closed{color:var(--sub);}
+
+/* ── プレイヤー ── */
+.pl-row{display:flex;align-items:center;gap:10px;}
+.pl-icon{font-size:34px;width:48px;height:48px;display:flex;align-items:center;justify-content:center;
+  background:var(--bg);border-radius:50%;}
+.pl-info{flex:1;min-width:0;}
+.pl-name{font-weight:800;font-size:15px;}
+.pl-lv{font-size:12px;color:var(--sub);font-weight:700;}
+.expbar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:4px;}
+.expbar>i{display:block;height:100%;background:linear-gradient(90deg,#4f8bff,#7cc4ff);border-radius:6px;transition:width .4s;}
+.pl-streak{font-size:13px;font-weight:800;white-space:nowrap;}
+
+/* ── スター ── */
+.star-row{display:flex;justify-content:space-between;align-items:center;font-weight:800;}
+.star-big{font-size:17px;}
+.star-next{font-size:12px;color:var(--sub);font-weight:700;}
+
+/* ── チャレンジ ── */
+.task{display:flex;align-items:center;gap:10px;padding:11px 8px;border-radius:12px;min-height:52px;}
+.task+.task{margin-top:4px;}
+.task .tk-label{flex:1;font-size:16px;font-weight:800;}
+.task .tk-check{width:34px;height:34px;border-radius:50%;border:3px solid var(--line);
+  display:flex;align-items:center;justify-content:center;font-size:18px;color:transparent;flex:none;}
+.task.done{background:rgba(46,194,126,.12);}
+.task.done .tk-check{background:var(--good);border-color:var(--good);color:#fff;}
+.task.locked{opacity:.45;}
+#goal-line{font-size:12px;color:var(--sub);font-weight:700;margin:2px 0 6px;}
+
+.big-btn{width:100%;min-height:54px;border:none;border-radius:16px;font-size:17px;font-weight:800;
+  font-family:inherit;color:#fff;background:linear-gradient(180deg,#35d18f,#1fae74);
+  box-shadow:0 4px 0 #16855a;margin-top:6px;}
+.big-btn:active{transform:translateY(2px);box-shadow:0 2px 0 #16855a;}
+.big-btn.gray{background:linear-gradient(180deg,#aeb6cc,#8e97b3);box-shadow:0 4px 0 #6f7a99;}
+.big-btn.orange{background:linear-gradient(180deg,#ffc23d,#f5a300);box-shadow:0 4px 0 #c58200;color:#5a3c00;}
+.big-btn.blue{background:linear-gradient(180deg,#5f9bff,#3f7ce8);box-shadow:0 4px 0 #2b5cb8;}
+.big-btn:disabled{opacity:.9;}
+.mini-note{font-size:11.5px;color:var(--sub);text-align:center;margin-top:6px;font-weight:700;}
+
+/* ── パック ── */
+.pack-row{display:flex;align-items:center;gap:12px;}
+.pack-art{font-size:40px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.2));}
+.pack-info{flex:1;font-weight:800;font-size:14px;}
+.pack-info small{display:block;color:var(--sub);font-size:11.5px;margin-top:2px;}
+.open-btn{min-height:46px;padding:0 18px;border:none;border-radius:14px;font-family:inherit;
+  font-size:15px;font-weight:800;color:#5a3c00;background:linear-gradient(180deg,#ffd76a,#ffb400);
+  box-shadow:0 3px 0 #c58200;}
+.open-btn:disabled{filter:grayscale(1);opacity:.6;}
+
+/* ── コメント・通知 ── */
+.fam{font-size:14px;font-weight:700;padding:6px 2px;}
+.notif{font-size:11.5px;color:var(--sub);padding:2px 2px;}
+
+/* ── セクション見出し ── */
+h2{font-size:13px;color:var(--sub);margin:2px 4px 6px;font-weight:800;letter-spacing:.05em;}
+
+/* ── ずかん ── */
+#col-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+.ccard{background:var(--panel);border-radius:10px;padding:6px 2px;text-align:center;box-shadow:var(--shadow);
+  border:2px solid var(--line);position:relative;overflow:hidden;}
+.ccard .ce{font-size:26px;line-height:1.2;}
+.ccard .cn{font-size:9px;font-weight:700;height:2.4em;display:flex;align-items:center;justify-content:center;padding:0 2px;}
+.ccard .cr{font-size:9px;font-weight:800;border-radius:6px;display:inline-block;padding:0 6px;}
+.ccard .cd{position:absolute;top:2px;right:4px;font-size:9px;color:var(--sub);font-weight:800;}
+.ccard.unowned .ce{filter:brightness(0) opacity(.25);}
+.ccard.unowned .cn{color:transparent;text-shadow:0 0 6px var(--sub);}
+.rb-N{background:#dfe5f2;color:#61708f;}
+.rb-R{background:#cfe6ff;color:#2b6cb8;}
+.rb-RR{background:#e3d9ff;color:#6b46c1;}
+.rb-SR{background:#ffe9b8;color:#a86a00;}
+.rb-SAR{background:linear-gradient(90deg,#ffd1dc,#ffe9b8,#c9f7d8,#cfe6ff);color:#8a3ffc;}
+.ccard.holo::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.65) 45%,rgba(255,180,255,.35) 50%,transparent 62%);
+  background-size:250% 250%;animation:holo 2.8s linear infinite;}
+@keyframes holo{0%{background-position:120% 0}100%{background-position:-120% 0}}
+#col-head{display:flex;justify-content:space-between;font-weight:800;font-size:13px;padding:0 4px 8px;}
+
+/* ── カレンダー ── */
+#cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;}
+.cal-w{font-size:10px;color:var(--sub);font-weight:800;}
+.cal-d{background:var(--panel);border-radius:8px;padding:4px 0;font-size:11px;font-weight:700;box-shadow:var(--shadow);}
+.cal-d .m{display:block;font-size:13px;}
+.cal-d.today{outline:2.5px solid var(--accent2);}
+.cal-d.empty{background:transparent;box-shadow:none;}
+
+/* ── ミッション・実績 ── */
+.mi{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid var(--line);}
+.mi:last-child{border-bottom:none;}
+.mi .me{font-size:22px;width:30px;text-align:center;flex:none;}
+.mi .mt{flex:1;font-size:13.5px;font-weight:700;}
+.mi .mt small{display:block;color:var(--sub);font-weight:700;font-size:11px;}
+.mi .ms{font-size:12px;font-weight:800;color:var(--sub);white-space:nowrap;}
+.mi.ok .ms{color:var(--good);}
+.mi.ok .me{filter:none;}
+.mi:not(.ok) .me{filter:grayscale(1) opacity(.5);}
+
+/* ── 設定 ── */
+.set-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;
+  padding:6px 4px;border-bottom:1px solid var(--line);font-size:14px;font-weight:700;}
+.set-row:last-child{border-bottom:none;}
+.tgl{width:52px;height:30px;border-radius:15px;background:var(--line);border:none;position:relative;flex:none;}
+.tgl::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s;}
+.tgl.on{background:var(--good);}
+.tgl.on::after{left:25px;}
+input[type=text]{font-family:inherit;font-size:14px;border:2px solid var(--line);border-radius:10px;
+  padding:8px;width:100%;background:var(--bg);color:var(--ink);user-select:text;-webkit-user-select:text;}
+.avatar-pick{display:flex;gap:6px;flex-wrap:wrap;}
+.avatar-pick button{font-size:22px;width:44px;height:44px;border-radius:12px;border:2px solid var(--line);background:var(--panel);}
+.avatar-pick button.sel{border-color:var(--accent2);background:rgba(79,139,255,.15);}
+.small-btn{min-height:44px;border:none;border-radius:12px;font-family:inherit;font-size:13.5px;font-weight:800;
+  padding:0 14px;background:var(--line);color:var(--ink);}
+.small-btn.danger{background:rgba(232,93,93,.15);color:var(--bad);}
+.com-item{display:flex;align-items:center;gap:8px;padding:6px 2px;font-size:13.5px;font-weight:700;}
+.com-item button{margin-left:auto;}
+
+/* ── タブバー ── */
+nav{display:flex;background:var(--panel);border-top:1px solid var(--line);
+  padding-bottom:env(safe-area-inset-bottom);}
+nav button{flex:1;min-height:54px;border:none;background:none;font-family:inherit;
+  font-size:10px;font-weight:800;color:var(--sub);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;}
+nav button .ni{font-size:20px;}
+nav button.active{color:var(--accent2);}
+
+/* ── パック開封オーバーレイ ── */
+#pack-ov{position:fixed;inset:0;background:rgba(10,14,30,.92);z-index:50;display:none;
+  flex-direction:column;align-items:center;justify-content:center;color:#fff;}
+#pack-ov.show{display:flex;}
+#pov-stage{width:min(78vw,300px);height:min(104vw,400px);position:relative;perspective:900px;}
+.pov-pack{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:linear-gradient(160deg,#3f7ce8,#7b4fe8 60%,#e84f9b);border-radius:18px;
+  box-shadow:0 0 40px rgba(130,120,255,.5);font-weight:800;}
+.pov-pack .pe{font-size:74px;}
+.pov-pack .pt{font-size:18px;margin-top:8px;letter-spacing:.1em;}
+.pov-pack .ph{font-size:12px;opacity:.85;margin-top:14px;animation:blink 1.2s infinite;}
+@keyframes blink{50%{opacity:.2}}
+.pov-pack.tear{animation:tear .5s forwards;}
+@keyframes tear{60%{transform:scale(1.06) rotate(-3deg)}100%{transform:scale(0) rotate(10deg);opacity:0}}
+.pov-card{position:absolute;inset:0;border-radius:16px;background:#fff;color:#2a3550;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+  transform:rotateY(180deg);backface-visibility:hidden;transition:transform .45s;
+  border:6px solid #dfe5f2;overflow:hidden;}
+.pov-card.flip{transform:rotateY(0);}
+.pov-card .ve{font-size:96px;}
+.pov-card .vn{font-size:20px;font-weight:800;}
+.pov-card .vr{font-size:14px;font-weight:800;padding:2px 14px;border-radius:10px;}
+.pov-card .vnew{font-size:12px;font-weight:800;color:#e8447a;}
+.pov-card.b-R{border-color:#7db8ff;}
+.pov-card.b-RR{border-color:#a98aff;}
+.pov-card.b-SR{border-color:#ffc23d;box-shadow:0 0 34px rgba(255,194,61,.75);}
+.pov-card.b-SAR{border-image:linear-gradient(45deg,#ff7ab8,#ffd76a,#7bf7b1,#7db8ff) 1;box-shadow:0 0 44px rgba(255,255,255,.8);}
+.pov-card.holo::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.7) 45%,rgba(255,160,255,.4) 52%,transparent 64%);
+  background-size:250% 250%;animation:holo 2.2s linear infinite;}
+#pov-count{margin-top:14px;font-weight:800;font-size:14px;letter-spacing:.2em;}
+#pov-done{display:none;margin-top:16px;}
+#pov-summary{margin-top:10px;font-size:26px;letter-spacing:.1em;display:none;}
+
+/* ── トースト ── */
+#toast-box{position:fixed;top:calc(12px + env(safe-area-inset-top));left:0;right:0;z-index:60;
+  display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;}
+.toast{background:var(--ink);color:var(--panel);font-size:13.5px;font-weight:800;padding:10px 18px;
+  border-radius:20px;box-shadow:0 6px 18px rgba(0,0,0,.25);animation:tin .3s, tout .4s 2.4s forwards;}
+body.dark .toast{background:#eef1ff;color:#1e2740;}
+@keyframes tin{from{transform:translateY(-20px);opacity:0}}
+@keyframes tout{to{transform:translateY(-16px);opacity:0}}
+
+/* スター獲得ポップ */
+.star-pop{position:fixed;z-index:55;font-size:30px;pointer-events:none;animation:spop 1s forwards;}
+@keyframes spop{0%{transform:scale(.4);opacity:0}25%{transform:scale(1.3);opacity:1}100%{transform:translateY(-70px) scale(1);opacity:0}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="hd-top"><div class="hd-title">🌞 Morning Quest</div><div class="hd-clock" id="clock">--:--:--</div></div>
+    <div class="hd-sub"><span id="date-line">----年--月--日</span><span class="hd-window" id="window-line">7:30〜8:30げんてい</span></div>
+  </header>
+
+  <main id="main">
+    <!-- ホーム -->
+    <section class="panel active" id="p-home">
+      <div class="card-box">
+        <div class="pl-row">
+          <div class="pl-icon" id="pl-icon">😊</div>
+          <div class="pl-info">
+            <span class="pl-name" id="pl-name">プレイヤー</span>
+            <span class="pl-lv" id="pl-lv">Lv.1</span>
+            <div class="expbar"><i id="expbar" style="width:0%"></i></div>
+          </div>
+          <div class="pl-streak" id="pl-streak">🔥0日</div>
+        </div>
+      </div>
+
+      <div class="card-box star-row">
+        <span class="star-big">⭐ <span id="star-total">0</span></span>
+        <span class="star-next" id="star-next">つぎのパックまで あと3こ</span>
+      </div>
+
+      <div class="card-box">
+        <h2>きょうのチャレンジ</h2>
+        <div id="goal-line">もくひょう: 3つぜんぶクリアで ボーナス⭐!</div>
+        <div class="task locked" data-task="school"><div class="tk-check">✓</div><div class="tk-label">🏫 学校へ行く</div><div>⭐</div></div>
+        <div class="task locked" data-task="juku"><div class="tk-check">✓</div><div class="tk-label">📚 自習室へ行く</div><div>⭐</div></div>
+        <div class="task locked" data-task="kanken"><div class="tk-check">✓</div><div class="tk-label">✏️ 漢検の勉強</div><div>⭐</div></div>
+        <button class="big-btn" id="start-btn">🟢 今日のチャレンジ開始</button>
+        <div class="mini-note" id="start-note"></div>
+      </div>
+
+      <div class="card-box">
+        <div class="pack-row">
+          <div class="pack-art">🎁</div>
+          <div class="pack-info">みかいふうパック <span id="pack-n">0</span>こ<small id="pack-hint">⭐3こで1パックGET!</small></div>
+          <button class="open-btn" id="open-btn" disabled>ひらく</button>
+        </div>
+      </div>
+
+      <div class="card-box">
+        <h2>おうえんメッセージ</h2>
+        <div class="fam" id="fam-line">…</div>
+        <button class="big-btn blue" id="send-btn">📮 きょうのけっかを おうちのひとにおくる</button>
+        <div id="notif-list"></div>
+      </div>
+    </section>
+
+    <!-- ずかん -->
+    <section class="panel" id="p-col">
+      <div id="col-head"><span>🃏 カードずかん</span><span id="col-rate">0/60 (0%)</span></div>
+      <div id="col-grid"></div>
+    </section>
+
+    <!-- カレンダー -->
+    <section class="panel" id="p-cal">
+      <div class="card-box">
+        <h2 id="cal-title">こんげつ</h2>
+        <div id="cal-grid"></div>
+        <div class="mini-note">○=ぜんぶたっせい ／ △=いちぶ ／ ×=みたっせい</div>
+      </div>
+      <div class="card-box star-row">
+        <span class="star-big">🔥 れんぞく <span id="cal-streak">0</span>日</span>
+        <span class="star-next" id="cal-best">さいこう 0日</span>
+      </div>
+    </section>
+
+    <!-- じっせき -->
+    <section class="panel" id="p-ach">
+      <div class="card-box"><h2>🎯 ミッション</h2><div id="mi-list"></div></div>
+      <div class="card-box"><h2>🏆 じっせき</h2><div id="ach-list"></div></div>
+    </section>
+
+    <!-- せってい -->
+    <section class="panel" id="p-set">
+      <div class="card-box">
+        <h2>プレイヤー</h2>
+        <div class="set-row" style="flex-direction:column;align-items:stretch;">
+          <span>ニックネーム</span>
+          <input type="text" id="set-nick" maxlength="10" placeholder="なまえ">
+        </div>
+        <div class="set-row" style="flex-direction:column;align-items:stretch;">
+          <span>アイコン</span>
+          <div class="avatar-pick" id="avatar-pick"></div>
+        </div>
+      </div>
+      <div class="card-box">
+        <h2>アプリ</h2>
+        <div class="set-row"><span>🔊 こうかおん</span><button class="tgl" data-set="sound"></button></div>
+        <div class="set-row"><span>🌙 ダークモード</span><button class="tgl" data-set="dark"></button></div>
+        <div class="set-row"><span>🔔 つうち</span><button class="tgl" data-set="notify"></button></div>
+        <div class="set-row"><span>⏰ じかんフリーモード<br><small style="color:var(--sub)">おうちのひと用: 7:30-8:30いがいもOK</small></span><button class="tgl" data-set="freeTime"></button></div>
+      </div>
+      <div class="card-box">
+        <h2>👨‍👩‍👧 かぞく（おうちのひと用）</h2>
+        <div id="com-list"></div>
+        <div class="set-row" style="flex-direction:column;align-items:stretch;">
+          <input type="text" id="com-input" maxlength="30" placeholder="おうえんコメントをついか">
+          <button class="small-btn" id="com-add">＋ コメントをついかする</button>
+        </div>
+        <div class="set-row" style="flex-direction:column;align-items:stretch;">
+          <span>Slack Webhook URL（けっか送信用・任意）</span>
+          <input type="text" id="set-hook" placeholder="https://hooks.slack.com/services/...">
+        </div>
+        <div class="set-row"><span>✏️ 漢検に ちょうせんした</span><button class="small-btn" id="kk-try">きろく</button></div>
+        <div class="set-row"><span>🈴 漢検5級 ごうかく!</span><button class="small-btn" id="kk-pass">きろく</button></div>
+      </div>
+      <div class="card-box">
+        <div class="set-row"><span>データリセット</span><button class="small-btn danger" id="reset-btn">リセット</button></div>
+      </div>
+      <div class="mini-note">Morning Quest v1.0 ｜ 183-morning-quest</div>
+    </section>
+  </main>
+
+  <nav>
+    <button data-tab="p-home" class="active"><span class="ni">🏠</span>ホーム</button>
+    <button data-tab="p-col"><span class="ni">🃏</span>ずかん</button>
+    <button data-tab="p-cal"><span class="ni">📅</span>カレンダー</button>
+    <button data-tab="p-ach"><span class="ni">🏆</span>じっせき</button>
+    <button data-tab="p-set"><span class="ni">⚙️</span>せってい</button>
+  </nav>
+</div>
+
+<!-- パック開封 -->
+<div id="pack-ov">
+  <div id="pov-stage"></div>
+  <div id="pov-count"></div>
+  <div id="pov-summary"></div>
+  <button class="big-btn orange" id="pov-done" style="width:70%;">とじる</button>
+</div>
+
+<div id="toast-box"></div>
+
+<script>
+"use strict";
+/* ================= カードデータ（オリジナル60種） ================= */
+const RARITY = { N:{p:.60,label:"N"}, R:{p:.25,label:"R"}, RR:{p:.10,label:"RR"}, SR:{p:.04,label:"SR"}, SAR:{p:.01,label:"SAR"} };
+function defs(r, arr){ return arr.map(s=>{ const [e,n]=s.split("|"); return {e,n,r}; }); }
+const CARDS = [
+ ...defs("N",["🐱|ねぼすけネコ","🐶|げんきイヌ","🐥|おはようヒヨコ","🐭|パンくいネズミ","🐇|みずのみウサギ","🦛|はみがきカバ","🐻|あさごはんクマ","🦒|せのびキリン","🐨|あくびコアラ","🐵|たいそうサル","🐧|くつしたペンギン","🐿️|かばんリス","🐛|ふとんイモムシ","🐔|めざましニワトリ","🐢|さんぽカメ","🦎|ひなたぼっこトカゲ","🐑|おきがえヒツジ","🦝|かおあらいアライグマ","🐮|ぎゅうにゅうウシ","🐷|トーストブタ","🦆|しんぶんアヒル","🐴|ジョギングウマ","🦀|たいそうカニ","🐳|おちゃクジラ","🐙|スープタコ","🐍|りんごヘビ","🦗|おにぎりコオロギ","🦍|バナナゴリラ","🐝|ひまわりハチ","🦥|くもりナマケモノ"]),
+ ...defs("R",["🐬|かがやきイルカ","🦊|ほのおキツネ","🦅|かぜのハヤブサ","🦏|いわのサイ","🦦|なみのカワウソ","🦌|ひかりのシカ","🐗|もりのイノシシ","🦩|ゆうやけフラミンゴ","🦜|ことばのオウム","🐫|さばくのラクダ","🐘|ちからのゾウ","🐊|ぬまのワニ","🦈|うずしおサメ","🐆|しっぷうヒョウ","🦬|だいちのバイソン"]),
+ ...defs("RR",["🐤|ひのとりヒナ","🐹|かみなりハムスター","🦭|こおりアザラシ","🐆|はやてチーター","🦉|まほうフクロウ","🪲|ゆうしゃカブトムシ","🐸|にんじゃカエル","🦇|たつまきコウモリ"]),
+ ...defs("SR",["🦄|ほしぞらユニコーン","🐈‍⬛|ぎんがネコ","🐅|らいじんトラ","🐺|つきかげオオカミ","🦚|ゆめみるクジャク"]),
+ ...defs("SAR",["🐉|にじいろドラゴン","🐦‍🔥|たいようフェニックス"]),
+].map((c,i)=>({id:i,...c}));
+
+const TASKS = [
+ {id:"school", label:"🏫 学校へ行く"},
+ {id:"juku",   label:"📚 自習室へ行く"},
+ {id:"kanken", label:"✏️ 漢検の勉強"},
+];
+const AVATARS = ["😊","😎","🐱","🐶","🦖","🚀","⚽","🎮"];
+const WIN = { sh:7, sm:30, eh:8, em:30 }; // 7:30〜8:30
+const PACK_COST = 3, PACK_SIZE = 5;
+const ACH_DEFS = [
+ {id:"first",   e:"🌅", t:"はじめてのログイン",      c:s=>true},
+ {id:"school10",e:"🏫", t:"学校 10回",              c:s=>countTask(s,"school")>=10},
+ {id:"school30",e:"🎒", t:"学校 30回",              c:s=>countTask(s,"school")>=30},
+ {id:"kktry",   e:"✏️", t:"漢検 はじめてのちょうせん", c:s=>s.kanken.challenged},
+ {id:"kkpass",  e:"🈴", t:"漢検5級 ごうかく",        c:s=>s.kanken.passed},
+ {id:"juku20",  e:"📚", t:"自習室 20回",            c:s=>countTask(s,"juku")>=20},
+ {id:"star100", e:"🌟", t:"100スターたっせい",       c:s=>s.starsTotal>=100},
+];
+
+/* ================= セーブデータ ================= */
+const KEY = "mq-save-v1";
+const DEFAULTS = {
+ nick:"ふみ", avatar:"😊", level:1, exp:0,
+ starsBank:0, starsTotal:0, packs:0,
+ cards:{}, records:{}, bestStreak:0,
+ kanken:{challenged:false, passed:false},
+ achievements:[], comments:["👩 今日も頑張ってね！","👨 ファイト！"],
+ webhookUrl:"", notifLog:[],
+ settings:{sound:true, dark:false, notify:true, freeTime:false},
+ today:"", checkedToday:[], startedToday:false, inWindowToday:false,
+};
+let S = load();
+function load(){
+ try{
+   const raw = localStorage.getItem(KEY);
+   if(!raw) return structuredClone(DEFAULTS);
+   const s = Object.assign(structuredClone(DEFAULTS), JSON.parse(raw));
+   s.settings = Object.assign(structuredClone(DEFAULTS.settings), s.settings||{});
+   s.kanken  = Object.assign(structuredClone(DEFAULTS.kanken), s.kanken||{});
+   return s;
+ }catch(e){ return structuredClone(DEFAULTS); }
+}
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+
+/* ================= ユーティリティ ================= */
+function dstr(d){ const p=n=>String(n).padStart(2,"0"); return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate()); }
+function todayStr(){ return dstr(new Date()); }
+function inWindow(){
+ if(S.settings.freeTime) return true;
+ const n=new Date(), m=n.getHours()*60+n.getMinutes();
+ return m >= WIN.sh*60+WIN.sm && m < WIN.eh*60+WIN.em;
+}
+function countTask(s,id){ return Object.values(s.records).filter(r=>r.done.includes(id)).length; }
+function esc(t){ return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function calcStreak(s){
+ let n=0; const d=new Date();
+ for(;;){ const k=dstr(d); const r=s.records[k];
+   if(r && r.done.length>0){ n++; d.setDate(d.getDate()-1); }
+   else if(k===todayStr()){ d.setDate(d.getDate()-1); } // 今日まだ未達成ならスキップして昨日から数える
+   else break; }
+ return n;
+}
+function expNeed(lv){ return lv*100; }
+
+/* ================= 効果音（WebAudio合成・音声ファイルゼロ） ================= */
+let actx=null;
+function getCtx(){ if(!actx) actx=new (window.AudioContext||window.webkitAudioContext)(); return actx; }
+function unlockAudio(){ const c=getCtx(); if(c.state==="suspended") c.resume(); }
+document.addEventListener("pointerdown", unlockAudio, {once:true});
+function tone(f, t0, dur, type, vol){
+ if(!S.settings.sound) return;
+ try{
+   const c=getCtx(), o=c.createOscillator(), g=c.createGain();
+   o.type=type||"square"; o.frequency.value=f;
+   g.gain.setValueAtTime(vol||.12, c.currentTime+t0);
+   g.gain.exponentialRampToValueAtTime(.0001, c.currentTime+t0+dur);
+   o.connect(g).connect(c.destination);
+   o.start(c.currentTime+t0); o.stop(c.currentTime+t0+dur+.02);
+ }catch(e){}
+}
+const SFX = {
+ tap(){ tone(660,0,.06,"square",.08); },
+ check(){ tone(523,0,.08); tone(784,.09,.12); },
+ star(){ tone(784,0,.07); tone(988,.08,.07); tone(1319,.16,.18,"triangle",.15); },
+ level(){ [523,659,784,1047].forEach((f,i)=>tone(f,i*.09,.12)); },
+ pack(){ tone(392,0,.1,"sawtooth",.1); tone(523,.1,.1,"sawtooth",.1); tone(659,.2,.25,"sawtooth",.12); },
+ rare(){ [659,784,988,1319,1568].forEach((f,i)=>tone(f,i*.1,.22,"triangle",.16)); },
+ deny(){ tone(196,0,.18,"sawtooth",.1); },
+};
+
+/* ================= トースト・演出 ================= */
+function toast(msg){
+ const b=document.getElementById("toast-box"), t=document.createElement("div");
+ t.className="toast"; t.textContent=msg; b.appendChild(t);
+ setTimeout(()=>t.remove(), 3000);
+}
+function starPop(x,y){
+ const s=document.createElement("div"); s.className="star-pop"; s.textContent="⭐";
+ s.style.left=(x-15)+"px"; s.style.top=(y-15)+"px";
+ document.body.appendChild(s); setTimeout(()=>s.remove(),1000);
+}
+
+/* ================= 日替わり処理 ================= */
+function rollover(){
+ const t=todayStr();
+ if(S.today!==t){
+   S.today=t; S.checkedToday=[]; S.startedToday=false; S.inWindowToday=false;
+   save();
+ }
+}
+
+/* ================= スター・EXP・パック ================= */
+function gainStar(n, x, y){
+ S.starsBank+=n; S.starsTotal+=n;
+ SFX.star();
+ if(x!==undefined) starPop(x,y);
+ while(S.starsBank>=PACK_COST){ S.starsBank-=PACK_COST; S.packs++; SFX.pack(); toast("🎁 パックGET!"); }
+ checkAch(); save(); render();
+}
+function gainExp(n){
+ S.exp+=n;
+ while(S.exp>=expNeed(S.level)){ S.exp-=expNeed(S.level); S.level++; SFX.level(); toast("🎉 レベルアップ! Lv."+S.level); }
+ save();
+}
+
+/* ================= チャレンジ ================= */
+function onStart(){
+ rollover();
+ if(S.startedToday) return;
+ S.startedToday=true;
+ if(inWindow()){ S.inWindowToday=true; toast("じかんない スタート! ⭐ボーナス!"); gainStar(1); }
+ else { toast("じかんがい スタート(ボーナスなし)"); SFX.tap(); }
+ save(); render();
+}
+function onTask(ev, id){
+ rollover();
+ if(!S.startedToday){ SFX.deny(); toast("さきに「チャレンジ開始」をおしてね"); return; }
+ if(S.checkedToday.includes(id)) return;
+ S.checkedToday.push(id);
+ const rec = S.records[S.today] || (S.records[S.today]={done:[],full:false,inWindow:S.inWindowToday});
+ if(!rec.done.includes(id)) rec.done.push(id);
+ SFX.check();
+ gainExp(20);
+ gainStar(1, ev.clientX, ev.clientY);
+ if(S.checkedToday.length===TASKS.length){
+   rec.full=true;
+   toast("🎉 きょうのチャレンジ ぜんぶクリア!");
+   gainExp(20); gainStar(1);
+ }
+ S.bestStreak=Math.max(S.bestStreak, calcStreak(S));
+ checkAch(); save(); render();
+}
+
+/* ================= パック開封 ================= */
+function pullRarity(guaranteeR){
+ // 排出率: SAR1% > SR4% > RR10% > R25% > N60%。天井時はN帯を除外してスケール
+ let x=Math.random();
+ if(guaranteeR) x*=(1-RARITY.N.p);
+ let cum=0;
+ for(const k of ["SAR","SR","RR","R"]){ cum+=RARITY[k].p; if(x<cum) return k; }
+ return guaranteeR ? "R" : "N";
+}
+function pullCard(guaranteeR){
+ const r=pullRarity(guaranteeR);
+ const pool=CARDS.filter(c=>c.r===r);
+ return pool[Math.floor(Math.random()*pool.length)];
+}
+let opening=false;
+function openPack(){
+ if(S.packs<1 || opening) return;
+ opening=true; S.packs--; S.packsOpened=(S.packsOpened||0)+1; save();
+ const pulls=[];
+ for(let i=0;i<PACK_SIZE;i++) pulls.push(pullCard(i===PACK_SIZE-1));
+ const ov=document.getElementById("pack-ov"), stage=document.getElementById("pov-stage"),
+       cnt=document.getElementById("pov-count"), done=document.getElementById("pov-done"),
+       sum=document.getElementById("pov-summary");
+ ov.classList.add("show"); done.style.display="none"; sum.style.display="none"; sum.textContent="";
+ stage.innerHTML='<div class="pov-pack"><div class="pe">🎁</div><div class="pt">MORNING PACK</div><div class="ph">タップして ひらく!</div></div>';
+ cnt.textContent="";
+ let idx=-1;
+ const step=()=>{
+   if(idx===-1){
+     stage.querySelector(".pov-pack").classList.add("tear"); SFX.pack();
+     setTimeout(()=>{ idx=0; showCard(); }, 480);
+     return;
+   }
+   idx++;
+   if(idx<pulls.length) showCard();
+   else finish();
+ };
+ const showCard=()=>{
+   const c=pulls[idx];
+   const isNew=!(c.id in S.cards);
+   S.cards[c.id]=(S.cards[c.id]||0)+1; save();
+   const holo=(c.r==="SR"||c.r==="SAR")?" holo":"";
+   stage.innerHTML='<div class="pov-card b-'+c.r+holo+'">'+
+     '<div class="ve">'+c.e+'</div><div class="vn">'+c.n+'</div>'+
+     '<div class="vr rb-'+c.r+'">'+c.r+'</div>'+
+     (isNew?'<div class="vnew">✨ NEW! ずかんとうろく</div>':'<div class="vnew" style="color:#8f9ac2">2まいめ いこう</div>')+
+     '</div>';
+   requestAnimationFrame(()=>requestAnimationFrame(()=>stage.querySelector(".pov-card").classList.add("flip")));
+   (c.r==="SR"||c.r==="SAR")?SFX.rare():SFX.check();
+   cnt.textContent=(idx+1)+" / "+PACK_SIZE+"（タップでつぎへ）";
+ };
+ const finish=()=>{
+   stage.innerHTML=""; cnt.textContent="";
+   sum.style.display="block";
+   sum.textContent=pulls.map(c=>c.e).join(" ");
+   done.style.display="block";
+   checkAch(); render();
+ };
+ stage.onclick=step; sum.onclick=null;
+ done.onclick=()=>{ ov.classList.remove("show"); opening=false; stage.onclick=null; render(); };
+}
+
+/* ================= 実績 ================= */
+function checkAch(){
+ for(const a of ACH_DEFS){
+   if(!S.achievements.includes(a.id) && a.c(S)){
+     S.achievements.push(a.id);
+     toast("🏆 じっせきかいじょ:「"+a.t+"」");
+     SFX.level();
+   }
+ }
+ save();
+}
+
+/* ================= Slack送信 ================= */
+function sendResult(){
+ rollover();
+ const rec=S.records[S.today];
+ const doneList=rec?rec.done.map(id=>TASKS.find(t=>t.id===id).label).join(" / "):"（まだ）";
+ const text="🌞 Morning Quest ほうこく｜"+S.nick+" Lv."+S.level+"｜きょうのたっせい: "+doneList+
+   "｜⭐るいけい "+S.starsTotal+"｜🔥れんぞく "+calcStreak(S)+"日";
+ const now=new Date();
+ S.notifLog.unshift({d:S.today, t:String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0"), text});
+ S.notifLog=S.notifLog.slice(0,10);
+ if(S.webhookUrl && S.webhookUrl.startsWith("https://hooks.slack.com/")){
+   try{ fetch(S.webhookUrl,{method:"POST",mode:"no-cors",body:JSON.stringify({text})}); }catch(e){}
+   toast("📮 おうちのひとに おくったよ!");
+ }else{
+   toast("📮 きろくしたよ（Slack設定するとそうしんできる）");
+ }
+ SFX.check(); save(); render();
+}
+
+/* ================= 描画 ================= */
+function render(){
+ rollover();
+ // プレイヤー
+ document.getElementById("pl-icon").textContent=S.avatar;
+ document.getElementById("pl-name").textContent=S.nick;
+ document.getElementById("pl-lv").textContent=" Lv."+S.level;
+ document.getElementById("expbar").style.width=Math.min(100, S.exp/expNeed(S.level)*100)+"%";
+ const st=calcStreak(S);
+ document.getElementById("pl-streak").textContent="🔥"+st+"日";
+ // スター
+ document.getElementById("star-total").textContent=S.starsTotal;
+ document.getElementById("star-next").textContent="つぎのパックまで あと"+(PACK_COST-S.starsBank)+"こ";
+ // タスク
+ document.querySelectorAll(".task").forEach(el=>{
+   const id=el.dataset.task;
+   el.classList.toggle("done", S.checkedToday.includes(id));
+   el.classList.toggle("locked", !S.startedToday);
+ });
+ // 開始ボタン
+ const sb=document.getElementById("start-btn"), note=document.getElementById("start-note");
+ if(S.startedToday){
+   sb.textContent="✅ チャレンジちゅう!"; sb.classList.add("gray"); sb.disabled=true;
+   note.textContent = S.checkedToday.length===TASKS.length ? "きょうのぶんは ぜんぶクリア! あしたもきてね🌞" : "できたことにチェックしよう!";
+ }else if(inWindow()){
+   sb.textContent="🟢 今日のチャレンジ開始"; sb.classList.remove("gray"); sb.disabled=false;
+   note.textContent="いまなら ⭐スタートボーナス!";
+ }else{
+   sb.textContent="⏰ うけつけじかんがい"; sb.classList.add("gray"); sb.disabled=false;
+   note.textContent="7:30〜8:30がボーナスタイム（じかんがいでもチェックはできるよ）";
+ }
+ // パック
+ document.getElementById("pack-n").textContent=S.packs;
+ document.getElementById("open-btn").disabled=S.packs<1;
+ document.getElementById("pack-hint").textContent = S.packs>0 ? "あけてみよう!!" : "⭐"+(PACK_COST-S.starsBank)+"こで1パックGET!";
+ // コメント
+ const coms=S.comments.length?S.comments:["（せっていで おうえんコメントをついかできるよ）"];
+ if(!render._famIdx || render._famDay!==S.today){ render._famIdx=1+Math.floor(Math.random()*coms.length); render._famDay=S.today; }
+ document.getElementById("fam-line").textContent=coms[(render._famIdx-1)%coms.length];
+ // 通知履歴
+ document.getElementById("notif-list").innerHTML =
+   S.notifLog.slice(0,3).map(n=>'<div class="notif">📨 '+n.d+" "+n.t+" そうしんずみ</div>").join("");
+ // ずかん
+ const owned=Object.keys(S.cards).length;
+ document.getElementById("col-rate").textContent=owned+"/"+CARDS.length+" ("+Math.round(owned/CARDS.length*100)+"%)";
+ document.getElementById("col-grid").innerHTML = CARDS.map(c=>{
+   const n=S.cards[c.id]||0;
+   const holo=n>0&&(c.r==="SR"||c.r==="SAR")?" holo":"";
+   return '<div class="ccard'+(n?"":" unowned")+holo+'">'+
+     (n>1?'<span class="cd">×'+n+'</span>':"")+
+     '<div class="ce">'+c.e+'</div><div class="cn">'+(n?c.n:"？？？")+'</div>'+
+     '<span class="cr rb-'+c.r+'">'+c.r+'</span></div>';
+ }).join("");
+ // カレンダー
+ renderCal(st);
+ // ミッション・実績
+ renderMissions();
+ // 設定
+ document.getElementById("set-nick").value=S.nick;
+ document.getElementById("set-hook").value=S.webhookUrl;
+ document.querySelectorAll(".tgl").forEach(b=>b.classList.toggle("on", !!S.settings[b.dataset.set]));
+ document.body.classList.toggle("dark", S.settings.dark);
+ document.getElementById("avatar-pick").innerHTML=AVATARS.map(a=>'<button data-av="'+a+'" class="'+(a===S.avatar?"sel":"")+'">'+a+"</button>").join("");
+ document.getElementById("com-list").innerHTML=S.comments.map((c,i)=>'<div class="com-item"><span>'+esc(c)+'</span><button class="small-btn danger" data-del="'+i+'">✕</button></div>').join("");
+ // ヘッダー
+ renderClock();
+}
+function renderCal(streak){
+ const now=new Date(), y=now.getFullYear(), m=now.getMonth();
+ document.getElementById("cal-title").textContent=y+"年"+(m+1)+"月";
+ const first=new Date(y,m,1).getDay(), days=new Date(y,m+1,0).getDate();
+ let html=["日","月","火","水","木","金","土"].map(w=>'<div class="cal-w">'+w+"</div>").join("");
+ for(let i=0;i<first;i++) html+='<div class="cal-d empty"></div>';
+ const tstr=todayStr();
+ for(let d=1;d<=days;d++){
+   const k=dstr(new Date(y,m,d));
+   const r=S.records[k];
+   let mark="";
+   if(r){ mark = r.full ? "○" : (r.done.length>0 ? "△" : "×"); }
+   else if(k<tstr) mark="×";
+   html+='<div class="cal-d'+(k===tstr?" today":"")+'">'+d+'<span class="m">'+(mark||"　")+"</span></div>";
+ }
+ document.getElementById("cal-grid").innerHTML=html;
+ document.getElementById("cal-streak").textContent=streak;
+ document.getElementById("cal-best").textContent="さいこう "+S.bestStreak+"日";
+}
+function renderMissions(){
+ const now=new Date(), mPrefix=todayStr().slice(0,7);
+ const inMonth=id=>Object.entries(S.records).filter(([k,r])=>k.startsWith(mPrefix)&&r.done.includes(id)).length;
+ const ms=[
+  {e:"🏫", t:"学校 4日 たっせい", s:"こんげつ", v:inMonth("school"), goal:4},
+  {e:"📚", t:"自習室 2回",       s:"こんげつ", v:inMonth("juku"), goal:2},
+  {e:"🈴", t:"漢検5級 ごうかく",  s:"", v:S.kanken.passed?1:0, goal:1},
+  {e:"🔥", t:"30日 れんぞく",     s:"さいこうきろく", v:S.bestStreak, goal:30},
+ ];
+ document.getElementById("mi-list").innerHTML=ms.map(m=>{
+   const ok=m.v>=m.goal;
+   return '<div class="mi'+(ok?" ok":"")+'"><span class="me">'+m.e+'</span>'+
+     '<span class="mt">'+m.t+"<small>"+m.s+"</small></span>"+
+     '<span class="ms">'+(ok?"たっせい🎖":Math.min(m.v,m.goal)+" / "+m.goal)+"</span></div>";
+ }).join("");
+ document.getElementById("ach-list").innerHTML=ACH_DEFS.map(a=>{
+   const ok=S.achievements.includes(a.id);
+   return '<div class="mi'+(ok?" ok":"")+'"><span class="me">'+a.e+'</span>'+
+     '<span class="mt">'+a.t+"</span>"+
+     '<span class="ms">'+(ok?"かいじょ済✅":"？？？")+"</span></div>";
+ }).join("");
+}
+function renderClock(){
+ const n=new Date(), p=x=>String(x).padStart(2,"0");
+ document.getElementById("clock").textContent=p(n.getHours())+":"+p(n.getMinutes())+":"+p(n.getSeconds());
+ document.getElementById("date-line").textContent=n.getFullYear()+"年"+(n.getMonth()+1)+"月"+n.getDate()+"日("+["日","月","火","水","木","金","土"][n.getDay()]+")";
+ const w=document.getElementById("window-line");
+ if(S.settings.freeTime){ w.textContent="⏰ じかんフリーモード"; w.className="hd-window open"; }
+ else if(inWindow()){
+   const end=new Date(n); end.setHours(WIN.eh,WIN.em,0,0);
+   const rest=Math.max(0,Math.floor((end-n)/1000));
+   w.textContent="うけつけちゅう! のこり "+p(Math.floor(rest/60))+":"+p(rest%60);
+   w.className="hd-window open";
+ }else{ w.textContent="7:30〜8:30げんてい"; w.className="hd-window closed"; }
+}
+
+/* ================= イベント ================= */
+document.querySelectorAll("nav button").forEach(b=>{
+ b.addEventListener("click",()=>{
+   document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
+   document.querySelectorAll(".panel").forEach(x=>x.classList.remove("active"));
+   b.classList.add("active");
+   document.getElementById(b.dataset.tab).classList.add("active");
+   document.getElementById("main").scrollTop=0;
+   SFX.tap();
+ });
+});
+document.getElementById("start-btn").addEventListener("click", onStart);
+document.querySelectorAll(".task").forEach(el=>{
+ el.addEventListener("click", ev=>onTask(ev, el.dataset.task));
+});
+document.getElementById("open-btn").addEventListener("click", openPack);
+document.getElementById("send-btn").addEventListener("click", sendResult);
+document.getElementById("set-nick").addEventListener("change", e=>{ S.nick=e.target.value.trim()||"プレイヤー"; save(); render(); });
+document.getElementById("set-hook").addEventListener("change", e=>{ S.webhookUrl=e.target.value.trim(); save(); });
+document.querySelectorAll(".tgl").forEach(b=>{
+ b.addEventListener("click",()=>{ S.settings[b.dataset.set]=!S.settings[b.dataset.set]; SFX.tap(); save(); render(); });
+});
+document.getElementById("avatar-pick").addEventListener("click", e=>{
+ const a=e.target.dataset&&e.target.dataset.av; if(a){ S.avatar=a; SFX.tap(); save(); render(); }
+});
+document.getElementById("com-add").addEventListener("click",()=>{
+ const inp=document.getElementById("com-input"), v=inp.value.trim();
+ if(v){ S.comments.push(v); inp.value=""; SFX.check(); save(); render(); }
+});
+document.getElementById("com-list").addEventListener("click", e=>{
+ const i=e.target.dataset&&e.target.dataset.del;
+ if(i!==undefined){ S.comments.splice(+i,1); SFX.tap(); save(); render(); }
+});
+document.getElementById("kk-try").addEventListener("click",()=>{ S.kanken.challenged=true; toast("✏️ ちょうせん きろくしたよ!"); checkAch(); save(); render(); });
+document.getElementById("kk-pass").addEventListener("click",()=>{ S.kanken.challenged=true; S.kanken.passed=true; toast("🈴 ごうかく おめでとう!!"); SFX.rare(); checkAch(); save(); render(); });
+document.getElementById("reset-btn").addEventListener("click",()=>{
+ if(confirm("ほんとうにデータをリセットする？")&&confirm("カードもスターもぜんぶきえるよ。いい？")){
+   localStorage.removeItem(KEY); S=load(); toast("リセットしました"); render();
+ }
+});
+document.addEventListener("dblclick", e=>e.preventDefault());
+document.addEventListener("contextmenu", e=>e.preventDefault());
+
+/* ================= 起動 ================= */
+rollover();
+checkAch(); // 初ログイン実績
+render();
+setInterval(renderClock, 1000);
+setInterval(()=>{ if(S.today!==todayStr()) render(); }, 30000); // 日付跨ぎ検知
+</script>
+</body>
+</html>
